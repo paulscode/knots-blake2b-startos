@@ -235,6 +235,14 @@ on 18445 reports `['noban', 'relay', 'mempool', 'download', 'addr']`.
 Both are written explicitly because naming either `bind` or `whitebind` disables
 bitcoind's default listener, so omitting `bind` would leave no ordinary p2p port.
 
+`discover=0` is enforced next to them. bitcoind turns discovery off by itself when
+`externalip` is set, so this matters when nothing is published on the Peer
+interface: discovery would then announce the IP address its peers see it at, with
+the peer port, which nobody can reach unless the port is forwarded. The node's
+clearnet addresses are only `externalip`, which `startos/init/watchHosts.ts` writes
+from the addresses published on the Peer interface (its I2P address is advertised
+as before).
+
 Same shape and same host id as the official bitcoind package's `peer-local`,
 which is what dependents already expect to resolve.
 

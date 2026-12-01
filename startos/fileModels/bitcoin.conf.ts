@@ -75,6 +75,12 @@ export const shape = z
     rpccookiefile: z.literal(rpccookiefile).catch(rpccookiefile),
     // Peers enforced
     listen: z.literal(true).catch(true),
+    // With nothing published on the Peer interface (externalip empty, which
+    // leaves discovery on), bitcoind would announce the IP its peers see it
+    // at, with the peer port: an address nobody can reach unless the port is
+    // forwarded. The node's clearnet addresses are what watchHosts writes to
+    // externalip, nothing else.
+    discover: z.literal(false).catch(false),
     bind: z
       .union([z.array(z.string()).transform((a) => a.at(-1)!), z.string()])
       .catch(`0.0.0.0:${peerPortInternal}`),
@@ -1204,6 +1210,7 @@ function formToFile(
     // Enforced fields
     rpccookiefile: '.cookie',
     listen: true,
+    discover: false,
     bind: `0.0.0.0:${peerPortInternal}`,
     whitebind: `0.0.0.0:${peerPortLocal}`,
     deprecatedrpc: 'create_bdb',
