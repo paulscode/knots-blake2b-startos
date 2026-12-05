@@ -97,6 +97,11 @@ export const assumeutxo = sdk.Action.withInput(
           force: true,
         })
 
+        // Every stage is logged: a report that the action "did nothing" came
+        // with an empty service log, which left no way to tell where it stopped.
+        console.log(
+          `assumeutxo: downloading the snapshot from ${input.snapshotUrl.trim()}`,
+        )
         // No overall timeout — a full snapshot legitimately takes hours — so
         // the speed floor is what bounds a wedged transfer.
         await assumeutxoSubc.execFail(
@@ -122,6 +127,13 @@ export const assumeutxo = sdk.Action.withInput(
           { timeout: null },
         )
 
+        const size = await fs
+          .stat(`${rootfs}${snapshotTempFile}`)
+          .then((st) => `${st.size} bytes`)
+          .catch((e) => `not readable from here: ${e}`)
+        console.log(
+          `assumeutxo: download finished (${size}); waiting for headers to reach the snapshot block`,
+        )
         const headersDeadline = Date.now() + 6 * 60 * 60 * 1000
         do {
           const getBlockHeaderRes = await assumeutxoSubc.exec([
@@ -140,7 +152,10 @@ export const assumeutxo = sdk.Action.withInput(
           break
         } while (true)
 
-        await assumeutxoSubc.execFail(
+        console.log(
+          'assumeutxo: loading the snapshot into the node (loadtxoutset); this takes a while',
+        )
+        const loaded = await assumeutxoSubc.execFail(
           [
             ...bitcoinCliArgs({ prune: !!conf.prune }),
             '-rpcclienttimeout=0',
@@ -148,6 +163,9 @@ export const assumeutxo = sdk.Action.withInput(
             `${rootDir}/${snapshotTempFile}`,
           ],
           { timeout: null },
+        )
+        console.log(
+          `assumeutxo: snapshot loaded: ${String(loaded.stdout).trim()}`,
         )
         await storeJson.merge(effects, { snapshotInUse: true })
       } catch (e) {
