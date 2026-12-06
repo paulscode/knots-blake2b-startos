@@ -254,8 +254,10 @@ behind it on loopback 58443. The proxy answers for blocks this node has dropped 
 fetching them from peers and validating them against this node, so a dependent sees a
 node that behaves as though it were archival, with no change on its side.
 
-The image is `paulscode/btc-rpc-proxy:v0.8.4-blake2b.1`: upstream v0.8.4 with
-[PR #33](https://github.com/Start9Labs/btc-rpc-proxy/pull/33) (BLAKE2b headers), an
+The image is `paulscode/btc-rpc-proxy:v0.8.4-blake2b.1`, from the BLAKE2b fork at
+[paulscode/btc-rpc-proxy](https://github.com/paulscode/btc-rpc-proxy): upstream v0.8.4 with
+BLAKE2b header support ([PR #33](https://github.com/Start9Labs/btc-rpc-proxy/pull/33), which
+Start9 declined for scope and asked to live in a per-chain fork), an
 optional `difficulty` field (this chain's Knots reports `difficulty_blake2b` for v2
 headers), a single flight so concurrent requests for one pruned block share a
 fetch, and the `NODE_BLAKE2B` service bit in its handshake with peers whenever this
@@ -276,8 +278,8 @@ parse a 164-byte BLAKE2b header, and it parses the block for **any** request it
 intercepts, not only one it had to fetch. So every verbose `getblock` and every
 intercepted `getrawtransaction` above 961640 returned "IO error: failed to fill whole
 buffer" on blocks this node still had. Verbosity 0 was unaffected, which is why
-indexing worked and this looked like it only mattered later. Swap back to
-`ghcr.io/start9labs/btc-rpc-proxy` once #33 lands upstream.
+indexing worked and this looked like it only mattered later. The Start9 image will
+not carry BLAKE2b support, so this package stays on the fork.
 
 Unpruned there is nothing to fetch, the proxy does not run, and bitcoind holds 18443
 itself. A dependent needs no notion of any of this.

@@ -62,7 +62,8 @@ export const manifest = setupManifest({
     // node still had. Verbosity 0 was unaffected, which is why indexing worked
     // and this looked like it only mattered later.
     //
-    // Carries PR #33, which is the BLAKE2b header support and is still open.
+    // Carries PR #33, the BLAKE2b header support, which Start9 declined for scope
+    // on 2026-12-06: one proxy fork per chain, and this is the BLAKE2b one.
     //
     // This image is upstream v0.8.4 plus #33, plus our single-flight peer fetch
     // (a fetch runs once per block, as its own task, so a client that hangs up
@@ -85,8 +86,7 @@ export const manifest = setupManifest({
     //     new one every time it starts, so from this node's next restart the
     //     proxy answered its dependents 401 forever.
     //
-    // Swap back to the Start9 image once #33 lands upstream. Nothing else keeps
-    // us off it now.
+    // The Start9 image will not carry BLAKE2b support, so this stays on the fork.
     proxy: {
       source: {
         dockerTag: 'paulscode/btc-rpc-proxy:v0.8.4-blake2b.1',
