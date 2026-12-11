@@ -42,18 +42,20 @@ export const STALE_REPEATS = 2
  * minute.
  */
 export function bounded(
-  fn: () => Result | Promise<Result>,
+  fn: (signal?: AbortSignal) => Result | Promise<Result>,
   onTimeout: () => Result,
   ms: number = CHECK_TIMEOUT_MS,
-): () => Promise<Result> {
+): (signal?: AbortSignal) => Promise<Result> {
   let inFlight: Promise<Result> | null = null
   let last: Result | null = null
   let misses = 0
 
-  return async () => {
+  // SDK 5 hands each run an AbortSignal and aborts it when the service stops. It goes to the run
+  // this call starts, so a wedged command is killed rather than only left behind.
+  return async (signal?: AbortSignal) => {
     if (!inFlight) {
       const run = Promise.resolve()
-        .then(fn)
+        .then(() => fn(signal))
         .finally(() => {
           if (inFlight === run) inFlight = null
         })

@@ -1,7 +1,11 @@
 import { IMPOSSIBLE, VersionInfo } from '@start9labs/start-sdk'
 
 const notes = [
-  'The node now advertises a clearnet address to other nodes only when one is published on its Peer interface. With nothing published there, bitcoind used to announce the IP address its peers saw it at, with port 18444, which nobody could reach unless that port was forwarded. If you forwarded port 18444 on your router without publishing the address in StartOS, publish it on the Peer interface to keep it advertised.',
+  'Requires StartOS 0.4.3. Update StartOS first: on older versions this update is not offered.',
+  "The package now uses version 5 of the StartOS packaging SDK. A status check still running when the service stops is now ended instead of left behind, and the node's ports are forwarded as TCP only, which is all it uses.",
+  "The RPC proxy, which runs when pruning is on, is updated to btc-rpc-proxy 0.8.5 with BLAKE2b support. Answers for blocks fetched from peers now carry the node's own block details as it reports them, and the proxy no longer fills its log with the routine messages peers send while it waits for a block.",
+  'Download UTXO Snapshot now logs each stage: the download and its size, the wait for headers, and the result of loading it.',
+  'From 29.5.1:1: The node now advertises a clearnet address to other nodes only when one is published on its Peer interface. With nothing published there, bitcoind used to announce the IP address its peers saw it at, with port 18444, which nobody could reach unless that port was forwarded. If you forwarded port 18444 on your router without publishing the address in StartOS, publish it on the Peer interface to keep it advertised.',
   'From 29.5.1:0: Updates Bitcoin Knots to 29.5.1, with security fixes: a peer could stall the node with orphan transactions (CVE-2026-117348), a crafted wallet name could run a command through Wallet Notify, and a rare error in the UTXO set hash. A node with few peers on the BLAKE2b chain now waits for them instead of cycling through addresses that cannot serve it. Public keys now count toward the data carrier limit unless a signature is checked against them, so decoy keys can no longer carry data past it.',
   'One consensus rule tightens: the ban on the taproot annex now also applies when spending bitcoins created before the data rules (RDTS) started, which 29.5 exempted. The annex is non-standard, so this affects no ordinary transaction. The coinbase maturity rules are unchanged.',
   "From 29.5.0:2: Updates the RPC proxy, which runs when pruning is on, with upstream's security fixes. It now refuses a block from a peer that repeats one of its transactions, which passed every check it made before (CVE-2012-2459). It also compares RPC passwords in constant time and waits a moment before answering a wrong one.",
@@ -19,7 +23,7 @@ const notes = [
 ].join(' ')
 
 export const current = VersionInfo.of({
-  version: '29.5.1:1',
+  version: '29.5.1:2',
   releaseNotes: {
     en_US: notes,
     es_ES: notes,
@@ -28,9 +32,9 @@ export const current = VersionInfo.of({
     fr_FR: notes,
   },
   migrations: {
-    // Nothing to migrate: init rewrites the enforced keys, discover=0
-    // among them; StartOS creates the `public` volume when the container
-    // starts, and 29.5.1 reads 29.4.3's data directory as it is.
+    // Nothing to migrate: nothing on disk changes. (29.5.1:1: init rewrites
+    // the enforced keys, discover=0 among them; StartOS creates the `public`
+    // volume when the container starts.)
     up: async ({ effects }) => {},
     down: IMPOSSIBLE,
   },

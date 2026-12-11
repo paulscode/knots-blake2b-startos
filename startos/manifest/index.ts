@@ -19,7 +19,6 @@ export const manifest = setupManifest({
   description: { short, long },
   // StartOS 0.4.0.2, not the SDK's default, so the registry hides releases from
   // older servers. Every release from 2026-10-11 on targets 0.4.0.2.
-  osVersion: '0.4.0.2',
   // `public` carries copies of the RPC cookie and the prune setting for
   // dependents, the same volume Start9's Bitcoin Core publishes from 31.2:4.
   // It is never mounted in bitcoind and is not backed up. See main.ts.
@@ -65,7 +64,8 @@ export const manifest = setupManifest({
     // Carries PR #33, the BLAKE2b header support, which Start9 declined for scope
     // on 2026-12-06: one proxy fork per chain, and this is the BLAKE2b one.
     //
-    // This image is upstream v0.8.4 plus #33, plus our single-flight peer fetch
+    // This image is upstream v0.8.5 (which took #33's chain-agnostic half as #38)
+    // plus the BLAKE2b header support, plus our single-flight peer fetch
     // (a fetch runs once per block, as its own task, so a client that hangs up
     // no longer discards it). v0.8.3 refuses a fetched block with a repeated
     // transaction (CVE-2012-2459) and v0.8.4 hardens rpcauth. v0.8.2 is
@@ -89,7 +89,7 @@ export const manifest = setupManifest({
     // The Start9 image will not carry BLAKE2b support, so this stays on the fork.
     proxy: {
       source: {
-        dockerTag: 'paulscode/btc-rpc-proxy:v0.8.4-blake2b.1',
+        dockerTag: 'paulscode/btc-rpc-proxy:v0.8.5-blake2b.1',
       },
       arch: ['x86_64', 'aarch64'],
     },

@@ -205,17 +205,21 @@ export const main = sdk.setupMain(async ({ effects }) => {
    * because a non-zero exit is the expected signal here, not an error.
    */
   const probe = async <T>(
+    signal: AbortSignal | undefined,
     ...cmd: string[]
   ): Promise<{ value: T } | { health: healthFns.HealthCheckResult }> => {
     try {
-      const res = await bitcoindSub.exec([
-        ...bitcoinCliArgs({ prune: !!bitcoinConf.prune }),
-        '-rpcconnect=127.0.0.1',
-        // Below CHECK_TIMEOUT_MS, so a slow node gives up here first and the
-        // check reports it, instead of the 15-minute default holding the run.
-        '-rpcclienttimeout=50',
-        ...cmd,
-      ])
+      const res = await bitcoindSub.exec(
+        [
+          ...bitcoinCliArgs({ prune: !!bitcoinConf.prune }),
+          '-rpcconnect=127.0.0.1',
+          // Below CHECK_TIMEOUT_MS, so a slow node gives up here first and the
+          // check reports it, instead of the 15-minute default holding the run.
+          '-rpcclienttimeout=50',
+          ...cmd,
+        ],
+        signal ? { abort: signal } : undefined,
+      )
       if (
         res.exitCode !== 0 ||
         typeof res.stdout !== 'string' ||
@@ -262,7 +266,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
         effects,
         { imageId: 'i2pd' },
         sdk.Mounts.of().mountVolume({
-          volumeId: 'i2pd',
+          volume: sdk.volumes.i2pd,
           mountpoint: '/home/i2pd',
           subpath: null,
           readonly: false,
@@ -327,7 +331,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
       ready: {
         display: 'RPC',
         fn: bounded(
-          async () => {
+          async (signal?: AbortSignal) => {
             try {
               await access(`${bitcoindSub.rootfs}${rpcCookiePath}`)
             } catch {
@@ -381,14 +385,17 @@ export const main = sdk.setupMain(async ({ effects }) => {
           failure: 5_000,
         }),
         fn: bounded(
-          async () => {
+          async (signal?: AbortSignal) => {
             const read = async (method: string) => {
-              const r = await bitcoindSub.exec([
-                ...bitcoinCliArgs({ prune: !!bitcoinConf.prune }),
-                '-rpcconnect=127.0.0.1',
-                '-rpcclienttimeout=50',
-                method,
-              ])
+              const r = await bitcoindSub.exec(
+                [
+                  ...bitcoinCliArgs({ prune: !!bitcoinConf.prune }),
+                  '-rpcconnect=127.0.0.1',
+                  '-rpcclienttimeout=50',
+                  method,
+                ],
+                signal ? { abort: signal } : undefined,
+              )
               if (r.exitCode !== 0 || typeof r.stdout !== 'string') return null
               try {
                 return JSON.parse(r.stdout)
@@ -493,8 +500,11 @@ export const main = sdk.setupMain(async ({ effects }) => {
           failure: 5_000,
         }),
         fn: bounded(
-          async () => {
-            const res = await probe<GetBlockchainInfo>('getblockchaininfo')
+          async (signal?: AbortSignal) => {
+            const res = await probe<GetBlockchainInfo>(
+              signal,
+              'getblockchaininfo',
+            )
             if ('health' in res) return res.health
 
             const info = res.value
@@ -543,7 +553,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
 
             // A tip list that cannot be read leaves `active` unset, which reads
             // as syncing — the safe direction for a progress meter.
-            const tipsRes = await probe<ChainTip[]>('getchaintips')
+            const tipsRes = await probe<ChainTip[]>(signal, 'getchaintips')
             const tips = 'value' in tipsRes ? tipsRes.value : []
             const active = tips.find((t) => t.status === 'active')
 
@@ -626,13 +636,12 @@ export const main = sdk.setupMain(async ({ effects }) => {
           failure: 5_000,
         }),
         fn: bounded(
-          async () => {
+          async (signal?: AbortSignal) => {
             // Keyed by bitcoind's own name for each index; only the enabled
             // ones are listed, so an empty object means none are.
-            const res =
-              await probe<
-                Record<string, { synced: boolean; best_block_height: number }>
-              >('getindexinfo')
+            const res = await probe<
+              Record<string, { synced: boolean; best_block_height: number }>
+            >(signal, 'getindexinfo')
             if ('health' in res) return res.health
 
             const entries = Object.entries(res.value)
@@ -656,7 +665,10 @@ export const main = sdk.setupMain(async ({ effects }) => {
                 message: i18n('All enabled indexes are up to date'),
               }
 
-            const tipRes = await probe<GetBlockchainInfo>('getblockchaininfo')
+            const tipRes = await probe<GetBlockchainInfo>(
+              signal,
+              'getblockchaininfo',
+            )
             if ('health' in tipRes) return tipRes.health
 
             const tip = tipRes.value.blocks
@@ -700,8 +712,8 @@ export const main = sdk.setupMain(async ({ effects }) => {
         }),
         gracePeriod: 5 * 60 * 1000,
         fn: bounded(
-          async () => {
-            const res = await probe<GetNetworkInfo>('getnetworkinfo')
+          async (signal?: AbortSignal) => {
+            const res = await probe<GetNetworkInfo>(signal, 'getnetworkinfo')
             if ('health' in res) return res.health
 
             if (!res.value.networkactive)
@@ -716,7 +728,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
                 connection_type?: string
                 servicesnames?: string[]
               }[]
-            >('getpeerinfo')
+            >(signal, 'getpeerinfo')
             if ('health' in peersRes) return peersRes.health
 
             // Feelers and addr-fetch connections are transient and carry no
@@ -809,7 +821,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
           // and say what is wrong.
           gracePeriod: 5 * 60 * 1000,
           fn: bounded(
-            async () => {
+            async (signal?: AbortSignal) => {
               try {
                 // i2pd never validates the I2PControl token (PurpleI2P/i2pd#2138)
                 // and logs an error for `Token` as an unknown RouterInfo field.

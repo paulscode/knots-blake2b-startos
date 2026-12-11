@@ -3,8 +3,10 @@
 Bitcoin Knots carrying the **BLAKE2b proof-of-work change**, packaged for StartOS
 0.4 so an existing Sia-compatible BLAKE2b ASIC can mine it.
 
-**Requires StartOS 0.4.0.2 or newer** from 1.0.0:40 on. A server older than 0.4.0.2 is
-not offered those releases: installing one reports
+**Requires StartOS 0.4.3 or newer** from 29.5.1:2 on, which is built with start-sdk 5.
+A server on 0.4.0.2 to 0.4.2 is not offered it and stays on 29.5.1:1 until StartOS is
+updated. Releases from 1.0.0:40 to 29.5.1:1 need StartOS 0.4.0.2 or newer. A server older
+than 0.4.0.2 is not offered those releases: installing one reports
 `not found on https://start9.paulscode.com/rpc/v0`, and a sideloaded s9pk fails
 during install with `invalid type: sequence, expected string or map@bind`.
 Such a server can still install 1.0.0:38, but that release predates Knots 29.4.3
@@ -254,12 +256,15 @@ behind it on loopback 58443. The proxy answers for blocks this node has dropped 
 fetching them from peers and validating them against this node, so a dependent sees a
 node that behaves as though it were archival, with no change on its side.
 
-The image is `paulscode/btc-rpc-proxy:v0.8.4-blake2b.1`, from the BLAKE2b fork at
-[paulscode/btc-rpc-proxy](https://github.com/paulscode/btc-rpc-proxy): upstream v0.8.4 with
-BLAKE2b header support ([PR #33](https://github.com/Start9Labs/btc-rpc-proxy/pull/33), which
-Start9 declined for scope and asked to live in a per-chain fork), an
-optional `difficulty` field (this chain's Knots reports `difficulty_blake2b` for v2
-headers), a single flight so concurrent requests for one pruned block share a
+The image is `paulscode/btc-rpc-proxy:v0.8.5-blake2b.1` (amd64, arm64, riscv64), from the
+BLAKE2b fork at [paulscode/btc-rpc-proxy](https://github.com/paulscode/btc-rpc-proxy):
+upstream v0.8.5 with BLAKE2b header support
+([PR #33](https://github.com/Start9Labs/btc-rpc-proxy/pull/33), which Start9 declined for
+scope and asked to live in a per-chain fork). The chain-agnostic half of that work went
+upstream as [#38](https://github.com/Start9Labs/btc-rpc-proxy/pull/38) in 0.8.5: peer
+messages read through one checked frame reader, the peer's exact block bytes served, and
+the node's verbose header fields passed through as it reports them (so this chain's
+`difficulty_blake2b` arrives intact). The fork adds a single flight so concurrent requests for one pruned block share a
 fetch, and the `NODE_BLAKE2B` service bit in its handshake with peers whenever this
 node advertises it. v0.8.4 brings upstream's security fixes: a block fetched from a
 peer with a transaction repeated is refused (CVE-2012-2459; the repeat leaves the hash,
@@ -364,7 +369,9 @@ assurance and is stated under Upstream above rather than glossed.
   29.4:21/29.4:22 in 1.0.0:40. Neither replaces the `chain` check, which is still the
   one that names a stall below the activation height.
 - **Every asynchronous check runs through `bounded`** (`startos/boundedCheck.ts`), as of
-  29.5.0:1. start-sdk awaits a check's `fn` with no limit and looks at its abort signal
+  29.5.0:1. Since 29.5.1:2 (start-sdk 5) the abort signal the SDK passes each run is
+  forwarded into its `bitcoin-cli` calls, so a stop kills a wedged call as well; `bounded`
+  stays, since it is what keeps a check from reporting Starting forever. start-sdk awaits a check's `fn` with no limit and looks at its abort signal
   only afterwards, and a stop terms each check before the `node` daemon it requires. So
   one call that never returned froze its check at Starting (in `db dump`, `result:
   starting, message: null`, a check that has never reported) and later blocked every
@@ -444,7 +451,7 @@ cookie alongside it, so adding one does not break anything already connected.
 
 ## Status
 
-Builds, installs and runs on StartOS 0.4.0.2 and newer, alongside the official `bitcoind` and
+Builds, installs and runs on StartOS 0.4.3 and newer (start-sdk 5, from 29.5.1:2), alongside the official `bitcoind` and
 `datum` packages. `rpcHostId` and `rpcPort` in `startos/utils.ts` are this package's
 stable contract for dependents; the *external* port is assigned at runtime and must not
 be assumed.

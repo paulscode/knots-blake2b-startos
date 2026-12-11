@@ -174,3 +174,20 @@ test('model: with the bound, the same stop finishes', async () => {
   await sleep(10)
   assert.equal(await within(loop.stop(), MS * 5), 'returned')
 })
+
+test('the signal SDK 5 passes is handed to the run, so stopping can abort its command', async () => {
+  let seen: AbortSignal | undefined
+  const check = bounded(
+    async (signal?: AbortSignal) => {
+      seen = signal
+      return ok('fine')
+    },
+    unanswered,
+    MS,
+  )
+  const controller = new AbortController()
+  await check(controller.signal)
+  assert.equal(seen, controller.signal)
+  controller.abort()
+  assert.equal(seen?.aborted, true)
+})

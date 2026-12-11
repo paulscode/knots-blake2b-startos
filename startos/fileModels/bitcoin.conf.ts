@@ -117,7 +117,7 @@ export const shape = z
     datacarriercost: iniNumber,
     acceptnonstddatacarrier: iniBoolean,
     dustrelayfee: iniNumber,
-    permitephemeral: iniString,
+    permitephemeral: iniString.transform((value) => value || undefined),
     permitbareanchor: iniBoolean,
     permitbaredatacarrier: iniBoolean,
     maxtxlegacysigops: iniNumber,
@@ -181,7 +181,8 @@ export const shape = z
 
     // Other
     softwareexpiry: iniNumber,
-    blocknotify: iniString,
+    // `blocknotify=` with nothing after it reads as unset: SDK 5's text validators reject ''.
+    blocknotify: iniString.transform((value) => value || undefined),
     blockreservedweight: iniNumber,
     prune: z
       .union([
@@ -1123,8 +1124,8 @@ function fileToForm(
       value: {
         peers:
           connect !== undefined
-            ? [connect].flat().filter((x): x is string => x !== undefined)
-            : [addnode].flat().filter((x): x is string => x !== undefined),
+            ? [connect].flat().filter((x): x is string => !!x)
+            : [addnode].flat().filter((x): x is string => !!x),
       },
     },
     maxconnections,
