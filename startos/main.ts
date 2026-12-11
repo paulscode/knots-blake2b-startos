@@ -119,7 +119,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
   // install/update/uninstall, so this .const() never restarts Bitcoin unless
   // tor lands on a different port (then one healing restart). A dead bridge
   // address is just connection-refused, so -onion is always safe to pass.
-  const torSocks = await sdk.host
+  const torBridge = await sdk.host
     .getBridgeAddress(effects, {
       packageId: 'tor',
       hostId: socksHostId,
@@ -127,6 +127,12 @@ export const main = sdk.setupMain(async ({ effects }) => {
       fallbackPort: socksPort,
     })
     .const()
+  // SDK 5 gives the bridge address as `startos.internal:<port>`. bitcoind takes the name, but
+  // btc-rpc-proxy's tor_proxy must be an IP address and refuses to start on a hostname, so
+  // both get the OS's bridge IP with the port from that address (as bitcoin-core-startos does).
+  const torSocks = `${await sdk.getOsIp(effects)}:${
+    new URL(`socks5://${torBridge}`).port || socksPort
+  }`
 
   // track Tor install/run state dynamically for the health check (no restart)
   let torInstalled = false
